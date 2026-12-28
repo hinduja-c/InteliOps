@@ -8,3 +8,5 @@ Faker==40.83.0
 fastapi==0.169.1
 uvicorn==0.58.0
 httpx==0.29.0
+streamlit==1.69.0
+altair==6.4.0

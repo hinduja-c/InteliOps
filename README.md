@@ -45,7 +45,7 @@ The importer runs 004_retail_schema.sql automatically. Do not run the schema fil
 
 ## Documentation
 
-Start with the [requirements](docs/IntelliOps_PRD_v1.0.md), [architecture](docs/IntelliOps_System_Architecture_v1.0.md) and [database design](docs/IntelliOps_Database_Design_v1.0.md). The [study guides](docs/) cover SQL, Python, ETL and the retail import. The local FastAPI backend is available below. Streamlit, Power BI and AI features are planned.
+Start with the [requirements](docs/IntelliOps_PRD_v1.0.md), [architecture](docs/IntelliOps_System_Architecture_v1.0.md) and [database design](docs/IntelliOps_Database_Design_v1.0.md). The [study guides](docs/) cover SQL, Python, ETL and the retail import. The local FastAPI backend is available below. The Streamlit sales dashboard is available below. Power BI and AI features are planned.
 
 ## Local FastAPI sales backend
 
@@ -69,3 +69,13 @@ To verify the original snapshot, run this in a second PowerShell terminal from t
 ```powershell
 .\.venv\Scripts\python.exe -m backend.check_api
 ```
+
+## Streamlit sales dashboard
+
+Keep the API terminal running. In another terminal at the project root run
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Open [Sales overview](http://127.0.0.1:8501). Choose a year, switch between sales, orders and units, or download monthly results as CSV. The frontend reads from the local API on port 8000. It needs no database password. Run `frontend/check_ui.py` with the virtual environment Python to check the interface against a running backend.
