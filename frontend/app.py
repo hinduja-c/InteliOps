@@ -1,105 +1,152 @@
-﻿"""Local sales overview. All business data comes from the FastAPI service."""
+"""IntelliOps retail workspace. Business data comes from the local API."""
+from io import BytesIO
 from pathlib import Path
-
 import altair as alt
 import httpx
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="IntelliOps | Sales", layout="wide")
+st.set_page_config(page_title="IntelliOps | Retail", layout="wide")
 st.html(Path(__file__).with_name("sales.css"))
-st.html("""
-<div class="mast">
-  <div class="identity"><span class="mark"><i></i><i></i><i></i></span>
-  IntelliOps <span class="division">Retail analytics</span></div>
-  <span class="sample">Synthetic data &nbsp; · &nbsp; INR</span>
-</div>
-""")
-with st.container(key="period"):
-    left, right = st.columns([3, 1], vertical_alignment="center")
-    left.title("Sales overview")
-    year = right.selectbox("Reporting period", ["All years", "2025", "2024", "2023"])
+with st.sidebar:
+    st.html("""
+    <div class="identity"><span class="mark"><i></i><i></i><i></i></span>
+    IntelliOps</div>""")
+    st.caption("RETAIL ANALYTICS")
+    page = st.radio("Workspace", ["Executive Overview", "Sales Analytics", "Product Analytics"],
+                    key="navigation", label_visibility="collapsed")
+    st.divider()
+    year = st.selectbox("Reporting period", ["All years", "2025", "2024", "2023"], key="period")
+    st.caption("Synthetic data · INR · 2023–2025")
+    st.link_button("API documentation ↗", "http://127.0.0.1:8000/docs")
+
+st.html('<div class="mast"><span class="section-label">INTELLIOPS &nbsp; / &nbsp; RETAIL</span>'
+        f'<span class="sample">{year if year != "All years" else "2023 – 2025"} · INR</span></div>')
+st.title(page)
 params = {} if year == "All years" else {"year": year}
-try:
-    with httpx.Client(base_url="http://127.0.0.1:8000/api/v1/sales/", timeout=12, trust_env=False) as client:
-        totals = client.get("summary", params=params).raise_for_status().json()
-        rows = client.get("monthly", params=params).raise_for_status().json()
-except httpx.HTTPError:
-    st.error("Sales data unavailable. Check the backend terminal and http://127.0.0.1:8000/health.")
-    st.button("Retry")
-    st.stop()
-if not rows:
-    st.info("No sales for this period.")
-    st.stop()
-
-df = pd.DataFrame(rows)
-df["month_start"] = pd.to_datetime(df.month_start)
-for col in ["gross_inr", "avg_order_inr", "mom_pct", "yoy_pct", "ytd_inr"]:
-    df[col] = pd.to_numeric(df[col])
 
 
-def sparkline(series, color):
-    """Scale each monthly series independently inside its card."""
-    lo, hi = series.min(), series.max()
-    coords = []
-    for i, v in enumerate(series):
-        y = 18 if hi == lo else 33 - 29 * (v - lo) / (hi - lo)
-        coords.append(f"{i * 240 / max(len(series)-1,1):.2f},{y:.2f}")
-    points = " ".join(coords)
-    return f"""
-    <svg viewBox="0 0 240 38" width="100%" height="38" preserveAspectRatio="none"
-         role="img" aria-label="Monthly trend, earliest to latest">
-      <polygon points="0,38 {points} 240,38" fill="{color}" opacity=".11"/>
-      <polyline fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round"
-                vector-effect="non-scaling-stroke" points="{points}"/>
-    </svg>"""
+def fetch(endpoint):
+    try:
+        with httpx.Client(base_url="http://127.0.0.1:8000/api/v1/", timeout=15, trust_env=False) as client:
+            return client.get(endpoint, params=params).raise_for_status().json()
+    except httpx.HTTPError as exc:
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
+            st.warning("Restart the FastAPI terminal to load the new pages. Sales Analytics is still available.")
+        else:
+            st.error("Cannot reach the retail data. Check the FastAPI terminal and /health.")
+        st.code(r".\.venv\Scripts\python.exe -m backend.main", language="powershell")
+        st.button("Retry")
+        st.stop()
 
 
-left.caption(f"{df.month_start.min():%b %Y} – {df.month_start.max():%b %Y}   ·   {len(df)} months")
-cards = st.container(key="kpis").columns(4)
-metrics = [
-    ("Gross sales", f"₹{float(totals['gross_inr'])/1e7:.2f} Cr", "gross_inr", "payments", "#14b8a6"),
-    ("Orders", f"{totals['orders']:,}", "orders", "shopping_bag", "#6495ed"),
-    ("Units sold", f"{totals['units']:,}", "units", "inventory_2", "#a78bfa"),
-    ("Average order", f"₹{float(totals['avg_order_inr']):,.2f}", "avg_order_inr", "receipt_long", "#e69a43"),
-]
-for card, (label, value, field, icon, color) in zip(cards, metrics):
-    with card.container(border=True):
-        st.metric(label, value, icon=f":material/{icon}:", help="Trend shows monthly values for this period.")
-        st.markdown(sparkline(df[field], color), unsafe_allow_html=True)
+def money(n):
+    return f"₹{n/1e7:,.2f} Cr" if n >= 1e7 else f"₹{n/1e5:,.2f} L" if n >= 1e5 else f"₹{n:,.0f}"
 
-with st.container(border=True, key="performance"):
-    title, switch = st.columns([3, 2])
-    title.subheader("Monthly performance")
-    choice = switch.radio("Measure", ["Sales", "Orders", "Units"], horizontal=True, label_visibility="collapsed")
-    col = {"Sales":"gross_inr", "Orders":"orders", "Units":"units"}[choice]
-    axis = "Gross sales (INR)" if choice == "Sales" else choice
-    peak = df.loc[df[col].idxmax()]
-    mean = df[col].mean()
-    def formatted(value):
-        return f"₹{value/1e5:,.2f} lakh" if choice == "Sales" else f"{value:,.0f}"
 
-    st.html(f"""<div class="insights">
-      <span><b class="swatch"></b> Peak · {peak.month_start:%b %Y} <strong>{formatted(peak[col])}</strong></span>
-      <span><b class="dash"></b> Monthly average <strong>{formatted(mean)}</strong></span>
-    </div>""")
-    chart = alt.Chart(df).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
-        x=alt.X("month_start:O", timeUnit="yearmonth", title=None,
-                axis=alt.Axis(format="%b %y", labelAngle=-45, labelOverlap=True)),
-        y=alt.Y(col+":Q", title=axis, axis=alt.Axis(format="~s")),
-        color=alt.condition(alt.datum[col] == float(peak[col]), alt.value("#e59139"), alt.value("#149e94")),
-        tooltip=[alt.Tooltip("month_start:T", title="Month", format="%b %Y"),
-                 alt.Tooltip(col+":Q", title=axis, format=",.0f")])
-    reference = alt.Chart(pd.DataFrame({"average":[mean]})).mark_rule(
-        color="#94a3b8", strokeDash=[6,4], strokeWidth=1.6
-    ).encode(y=alt.Y("average:Q", title=axis))
-    st.altair_chart((chart + reference).properties(height=265), width="stretch")
+def cards(items):
+    for col, (label, value, detail) in zip(st.container(key="kpis").columns(4), items):
+        with col.container(border=True):
+            st.metric(label, value)
+            st.caption(detail)
 
-heading, export = st.columns([3, 1], vertical_alignment="center")
-heading.subheader("Monthly breakdown")
-export.download_button("Download CSV", pd.DataFrame(rows).to_csv(index=False), f"sales-{year.replace(' ','-')}.csv", "text/csv", icon=":material/download:")
-df["month_start"] = df.month_start.dt.strftime("%Y-%m")
-st.dataframe(df.rename(columns=dict(month_start="Month", gross_inr="Sales (INR)", orders="Orders",
-    units="Units", sales_lines="Lines", avg_order_inr="Avg. order (INR)", mom_pct="MoM %",
-    yoy_pct="YoY %", ytd_inr="YTD (INR)")), hide_index=True, width="stretch")
-st.caption("MoM compares the previous month. YoY compares the same month a year earlier. Blank cells mean no prior comparison.")
+
+def bars(frame, name, field="gross_inr", color="#15998e", ascending=False):
+    ordered = frame.sort_values(field, ascending=ascending, kind="stable")
+    chart = alt.Chart(ordered).mark_bar(cornerRadiusEnd=4, color=color).encode(
+        y=alt.Y(name+":N", sort=ordered[name].tolist(), title=None, axis=alt.Axis(labelLimit=155)),
+        x=alt.X(field+":Q", title="Units" if field=="units" else "Sales (INR)", axis=alt.Axis(format="~s")),
+        tooltip=[alt.Tooltip(name+":N", title="Name"),
+                 alt.Tooltip(field+":Q", title="Units" if field=="units" else "INR", format=",.0f")])
+    st.altair_chart(chart.properties(height=max(150,len(frame)*26)), width="stretch")
+
+
+def overview(products):
+    info = fetch("overview")
+    months = pd.DataFrame(info["months"])
+    sales, expenses, orders = months.sales.sum(), months.expenses.sum(), months.orders.sum()
+    growth = info["yoy"]
+    note = (f"{info['latest_year']} vs prior year · {growth:+.2f}%" if growth is not None
+            else "Prior year unavailable")
+    cards([("Gross sales", money(sales), note),
+           ("Orders", f"{orders:,}", f"₹{sales/orders:,.2f} average order"),
+           ("Buying customers", f"{info['buyers']:,}", f"{info['customers']:,} registered"),
+           ("Expenses", money(expenses), "Recorded operating costs")])
+    trend, notices = st.columns([2,1])
+    with trend.container(border=True):
+        st.subheader("Sales and expenses")
+        series = months.melt("month_start", ["sales","expenses"], "Measure","INR")
+        series["Measure"] = series.Measure.str.title()
+        chart = alt.Chart(series).mark_line(point=True).encode(
+            x=alt.X("month_start:T",title=None,axis=alt.Axis(format="%b %y",tickCount=6)),
+            y=alt.Y("INR:Q",title=None,axis=alt.Axis(format="~s")),
+            color=alt.Color("Measure:N",scale=alt.Scale(domain=["Sales","Expenses"],range=["#14aa9c","#e89e46"]),
+                            legend=alt.Legend(orient="top",title=None)),
+            tooltip=[alt.Tooltip("month_start:T",title="Month",format="%b %Y"),"Measure",alt.Tooltip("INR:Q",format=",.0f")])
+        st.altair_chart(chart.properties(height=200),width="stretch")
+    with notices.container(border=True):
+        st.subheader("Needs attention")
+        late = 100*info["late"]/info["purchases"] if info["purchases"] else None
+        st.metric("Late deliveries", f"{late:.1f}%" if late is not None else "—")
+        st.caption(f"{info['late']:,} of {info['purchases']:,} purchase orders placed in period")
+        st.divider()
+        st.metric("Out of stock", f"{info['stockouts']:,}")
+        st.caption(f"Store–product pairs · fixed snapshot {info['stock_date']}")
+    a,b = st.columns(2)
+    with a.container(border=True):
+        st.subheader("Top 5 products by sales")
+        bars(products.head(), "product_name")
+    with b.container(border=True):
+        st.subheader("Top 5 stores by sales")
+        bars(pd.DataFrame(info["top_stores"]), "store_name", color="#658ad5")
+
+
+def catalogue(products):
+    cat, sort, edge = st.columns([2,1,1])
+    category = cat.selectbox("Category", ["All categories"]+sorted(products.category_name.unique()))
+    measure = sort.selectbox("Rank by", ["Gross sales","Units sold"])
+    ascending = edge.selectbox("Show",["Top 10","Bottom 10"]) == "Bottom 10"
+    field = "units" if measure=="Units sold" else "gross_inr"
+    frame = products if category=="All categories" else products[products.category_name==category]
+    frame = frame.sort_values([field,"product_id"],ascending=[ascending,True])
+    total = frame.gross_inr.sum()
+    cards([("Products",f"{len(frame):,}",f"{frame.category_name.nunique()} categories"),
+           ("Gross sales",money(total),"Selected products"),
+           ("Units sold",f"{frame.units.sum():,}","Selected products"),
+           ("Revenue share",f"{100*total/products.gross_inr.sum():.2f}%","Of all product sales")])
+    a,b = st.columns(2)
+    with a.container(border=True):
+        st.subheader(("Bottom" if ascending else "Top")+" products")
+        bars(frame.head(10),"product_name",field,ascending=ascending)
+    with b.container(border=True):
+        st.subheader("Category comparison")
+        st.caption("All categories · "+measure.lower())
+        grouped = products.groupby("category_name",as_index=False)[field].sum()
+        bars(grouped.nlargest(10,field),"category_name",field,"#658ad5")
+    st.subheader("Product details")
+    st.caption("The table and downloads include all products in the selected category. Share uses total sales for the reporting period.")
+    report = frame.rename(columns={"product_id":"ID","product_name":"Product","category_name":"Category",
+        "gross_inr":"Sales (INR)","units":"Units","share_pct":"Share (%)"})
+    st.dataframe(report,hide_index=True,width="stretch")
+    file = BytesIO()
+    with pd.ExcelWriter(file,engine="xlsxwriter",engine_kwargs={"options":{"strings_to_formulas":False,"strings_to_urls":False}}) as writer:
+        report.to_excel(writer,index=False,sheet_name="Products")
+        tab = writer.sheets["Products"]
+        tab.freeze_panes(1,0)
+        tab.autofilter(0,0,len(report),len(report.columns)-1)
+        tab.set_column(0,5,20)
+        tab.set_column(1,1,30)
+    with st.container(horizontal=True):
+        st.download_button("Excel workbook",file.getvalue(),"products.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        st.download_button("CSV file",report.to_csv(index=False),"products.csv",mime="text/csv")
+
+
+if page == "Sales Analytics":
+    from sales import render_sales
+    render_sales(fetch, year)
+else:
+    data = pd.DataFrame(fetch("products"))
+    if page == "Executive Overview":
+        overview(data)
+    else:
+        catalogue(data)

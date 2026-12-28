@@ -70,7 +70,7 @@ To verify the original snapshot, run this in a second PowerShell terminal from t
 .\.venv\Scripts\python.exe -m backend.check_api
 ```
 
-## Streamlit sales dashboard
+## Streamlit retail workspace
 
 Keep the API terminal running. In another terminal at the project root run
 
@@ -78,4 +78,16 @@ Keep the API terminal running. In another terminal at the project root run
 .\.venv\Scripts\python.exe -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
-Open [Sales overview](http://127.0.0.1:8501). Choose a year, switch between sales, orders and units, or download monthly results as CSV. The frontend reads from the local API on port 8000. It needs no database password. Run `frontend/check_ui.py` with the virtual environment Python to check the interface against a running backend.
+Open [IntelliOps](http://127.0.0.1:8501). Expand the sidebar to navigate and choose a reporting period. Restart the API after backend changes.
+
+- Executive Overview compares gross sales and recorded expenses, ranks products and stores, and highlights late deliveries and zero stock. Growth compares the latest selected year with its predecessor. Inventory always reflects the December 2025 snapshot.
+- Sales Analytics shows monthly trends, order values and growth with a CSV download.
+- Product Analytics ranks by gross sales or units. The category filter affects product rankings, totals and Excel/CSV downloads. Category comparison always shows the ten leading categories across the business. Revenue share uses all sales in the chosen period.
+
+The [overview](http://127.0.0.1:8000/api/v1/overview) and [products](http://127.0.0.1:8000/api/v1/products) routes accept the same optional year as sales. Product and store metrics are calculated for the selected period. The local API needs access to retail_v2 and retail_reports. The frontend needs no database password.
+
+Run the following against the running backend to verify the workspace.
+
+```powershell
+.\.venv\Scripts\python.exe frontend/check_ui.py
+```

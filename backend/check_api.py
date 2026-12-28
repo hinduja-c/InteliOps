@@ -20,6 +20,13 @@ def check(client):
         assert Decimal(client.get(path + f"summary?year={year}").json()["gross_inr"]) == total
         assert (rows[0]["yoy_pct"] is None) == (year == 2023)
     assert client.get(path + "monthly?year=2026").status_code == 422
+    for query in ["", "?year=2023", "?year=2024", "?year=2025"]:
+        overview = client.get("/api/v1/overview" + query).raise_for_status().json()
+        products = client.get("/api/v1/products" + query).raise_for_status().json()
+        assert len(products) == 500 and len(overview["top_stores"]) == 5
+        assert sum(p["gross_inr"] for p in products) == sum(m["sales"] for m in overview["months"])
+        assert overview["stockouts"] == 113
+    print("PASS: product and executive totals")
     print("PASS: health, docs, summary, annual filters, growth and invalid year")
 
 
