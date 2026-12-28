@@ -7,8 +7,18 @@ import streamlit as st
 st.set_page_config(page_title="IntelliOps | Sales", layout="wide")
 st.markdown("""
 <style>
-.block-container {padding-top:3rem;max-width:1400px}
-[data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;font-weight:650}
+.block-container {padding-top:5.5rem;max-width:1400px}
+[data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;font-weight:650;font-size:clamp(1.35rem,2.3vw,2rem)}
+.st-key-kpis [data-testid="stHorizontalBlock"] {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem;
+}
+.st-key-kpis [data-testid="stColumn"] {min-width:0;width:100%}
+@media (max-width:1050px) {
+    .st-key-kpis [data-testid="stHorizontalBlock"] {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px) {
+    .st-key-kpis [data-testid="stHorizontalBlock"] {grid-template-columns:1fr}
+}
 .brand {font-size:.8rem;font-weight:750;letter-spacing:.14em;color:#12887b}
 </style>
 <div class="brand">INTELLIOPS &nbsp; / &nbsp; RETAIL ANALYTICS</div>
@@ -34,7 +44,7 @@ df["month_start"] = pd.to_datetime(df.month_start)
 for col in ["gross_inr", "avg_order_inr", "mom_pct", "yoy_pct", "ytd_inr"]:
     df[col] = pd.to_numeric(df[col])
 st.caption(f"{df.month_start.min():%b %Y} – {df.month_start.max():%b %Y}   ·   Synthetic retail data   ·   INR")
-cards = st.columns(4)
+cards = st.container(key="kpis").columns(4)
 for card, label, value in zip(cards, ["Gross sales", "Orders", "Units sold", "Average order"],
     [f"₹{float(totals['gross_inr'])/1e7:.2f} Cr", f"{totals['orders']:,}",
      f"{totals['units']:,}", f"₹{float(totals['avg_order_inr']):,.2f}"]):
