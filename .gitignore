@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.env
+data/pilot_v1/
+data/retail_v2/
+Project1.md
+.env.*
+*.pyc
+~$*
+*.dump
+*.backup
+*.pem
+*.key
