@@ -45,4 +45,27 @@ The importer runs 004_retail_schema.sql automatically. Do not run the schema fil
 
 ## Documentation
 
-Start with the [requirements](docs/IntelliOps_PRD_v1.0.md), [architecture](docs/IntelliOps_System_Architecture_v1.0.md) and [database design](docs/IntelliOps_Database_Design_v1.0.md). The [study guides](docs/) cover SQL, Python, ETL and the retail import. Dashboards and AI features are planned.
+Start with the [requirements](docs/IntelliOps_PRD_v1.0.md), [architecture](docs/IntelliOps_System_Architecture_v1.0.md) and [database design](docs/IntelliOps_Database_Design_v1.0.md). The [study guides](docs/) cover SQL, Python, ETL and the retail import. The local FastAPI backend is available below. Streamlit, Power BI and AI features are planned.
+
+## Local FastAPI sales backend
+
+After saving the retail snapshot, run [006_reporting_views.sql](database/006_reporting_views.sql) in pgAdmin. From the project root, with the requirements installed, run the following in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.main
+```
+
+Enter your local PostgreSQL password in the hidden prompt. Keep this terminal open. The API uses read-only sessions on port 5433 and serves only on 127.0.0.1:8000. It has no application authentication. Keep it local. Stop it with Ctrl+C.
+
+- [Interactive docs](http://127.0.0.1:8000/docs) let you try the endpoints.
+- [Health](http://127.0.0.1:8000/health) checks reporting view access. A 503 can indicate a missing view, wrong password or stopped database.
+- [Summary](http://127.0.0.1:8000/api/v1/sales/summary) divides total gross sales by the number of orders.
+- [Monthly results](http://127.0.0.1:8000/api/v1/sales/monthly?year=2025) include year-to-date sales and percentage changes.
+
+Both sales endpoints accept an optional year from 2023 through 2025. Omit it for all 36 months. Decimal amounts and percentages are JSON strings to preserve precision. Missing comparisons are null.
+
+To verify the original snapshot, run this in a second PowerShell terminal from the project root.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.check_api
+```
