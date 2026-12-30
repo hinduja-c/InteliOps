@@ -387,3 +387,19 @@ tr:hover {
     max-width: 100%;
   }
 }
+@media (max-height: 700px) {
+  aside {
+    padding-block: 16px;
+  }
+  nav h3 {
+    margin-block: 18px 8px;
+  }
+  nav a {
+    padding-block: 9px;
+    margin-block: 2px;
+  }
+  footer {
+    padding-top: 12px;
+    line-height: 1.6;
+  }
+}
