@@ -135,6 +135,8 @@ def create_app(connect):
             WHERE %(year)s::int IS NULL OR extract(year FROM ordered_on)=%(year)s
         """, year)[0]
 
+    from backend.operations import register
+    register(app, read)
     return app
 
 
@@ -152,3 +154,4 @@ if __name__ == "__main__":
     if not password:
         sys.exit("Cancelled")
     uvicorn.run(create_app(lambda: connection(password)), host="127.0.0.1", port=8000)
+

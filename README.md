@@ -91,3 +91,20 @@ Run the following against the running backend to verify the workspace.
 ```powershell
 .\.venv\Scripts\python.exe frontend/check_ui.py
 ```
+
+## Operational analytics
+
+The sidebar also offers four read-only reports. Each detail table supports filtered CSV downloads. All examples use synthetic data.
+
+| Page | Endpoint | How to interpret it |
+| --- | --- | --- |
+| Customer Analytics | /api/v1/customers | RFM scores rank recency, order frequency and gross spending among buyers in the selected period. Recency uses 31 December of the final year. Inactivity starts after 180 days. |
+| Supplier Performance | /api/v1/suppliers | Each purchase order counts once, by placement year. A delivery is late if received after the due date. The minimum volume slider filters the charts and table. |
+| Inventory Management | /api/v1/inventory | Read-only stock balances at 31 December 2025. Each row is a store and product pair. Zero and low stock are separate. The default low range is 1 to 5 units. |
+| Expense Analytics | /api/v1/expenses | Spending above the third quartile plus 1.5 times the interquartile range is flagged for review. Thresholds are calculated by type across all stores in the selected period. |
+
+The year parameter accepts 2023, 2024 or 2025 except for inventory. Omit it for the full period. With the API running, execute the following in PowerShell to verify totals and page filters.
+
+```powershell
+.\.venv\Scripts\python.exe frontend/check_operations.py
+```

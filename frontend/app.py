@@ -5,6 +5,7 @@ import altair as alt
 import httpx
 import pandas as pd
 import streamlit as st
+from operations import PAGES
 
 st.set_page_config(page_title="IntelliOps | Retail", layout="wide")
 st.html(Path(__file__).with_name("sales.css"))
@@ -13,15 +14,16 @@ with st.sidebar:
     <div class="identity"><span class="mark"><i></i><i></i><i></i></span>
     IntelliOps</div>""")
     st.caption("RETAIL ANALYTICS")
-    page = st.radio("Workspace", ["Executive Overview", "Sales Analytics", "Product Analytics"],
+    page = st.radio("Workspace", ["Executive Overview", "Sales Analytics", "Product Analytics", *PAGES],
                     key="navigation", label_visibility="collapsed")
     st.divider()
-    year = st.selectbox("Reporting period", ["All years", "2025", "2024", "2023"], key="period")
+    year = st.selectbox("Reporting period", ["All years", "2025", "2024", "2023"], key="period", disabled=page=="Inventory Management")
     st.caption("Synthetic data · INR · 2023–2025")
     st.link_button("API documentation ↗", "http://127.0.0.1:8000/docs")
 
+period_label = "Dec 2025 snapshot" if page == "Inventory Management" else ("2023 - 2025" if year == "All years" else year)
 st.html('<div class="mast"><span class="section-label">INTELLIOPS &nbsp; / &nbsp; RETAIL</span>'
-        f'<span class="sample">{year if year != "All years" else "2023 – 2025"} · INR</span></div>')
+        f'<span class="sample">{period_label} · INR</span></div>')
 st.title(page)
 params = {} if year == "All years" else {"year": year}
 
@@ -29,7 +31,7 @@ params = {} if year == "All years" else {"year": year}
 def fetch(endpoint):
     try:
         with httpx.Client(base_url="http://127.0.0.1:8000/api/v1/", timeout=15, trust_env=False) as client:
-            return client.get(endpoint, params=params).raise_for_status().json()
+            return client.get(endpoint, params={} if endpoint=="inventory" else params).raise_for_status().json()
     except httpx.HTTPError as exc:
         if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
             st.warning("Restart the FastAPI terminal to load the new pages. Sales Analytics is still available.")
@@ -141,7 +143,10 @@ def catalogue(products):
         st.download_button("CSV file",report.to_csv(index=False),"products.csv",mime="text/csv")
 
 
-if page == "Sales Analytics":
+if page in PAGES:
+    render = PAGES[page]
+    render(pd.DataFrame(fetch(render.__name__)), cards, money)
+elif page == "Sales Analytics":
     from sales import render_sales
     render_sales(fetch, year)
 else:
