@@ -108,3 +108,17 @@ The year parameter accepts 2023, 2024 or 2025 except for inventory. Omit it for 
 ```powershell
 .\.venv\Scripts\python.exe frontend/check_operations.py
 ```
+
+## React workspace
+
+Keep FastAPI running on 127.0.0.1:8000. From a second PowerShell terminal at the repository root run the following. Run npm ci only for a fresh install or after dependency changes.
+
+```powershell
+cd web
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open [IntelliOps React](http://127.0.0.1:5173). Vite forwards /api requests to the local backend. The dashboard and six reports use synthetic retail data. Tables support sorting, search and CSV downloads. Inventory always uses the December 2025 snapshot. Streamlit remains available independently for the original detailed charts, filters and Excel export.
+
+Run npm.cmd run build in web to check TypeScript and build dist. Production hosting needs a reverse proxy for /api and access controls before public use.
